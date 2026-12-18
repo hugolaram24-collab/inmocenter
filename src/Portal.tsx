@@ -655,6 +655,11 @@ export function CaseDetail() {
 
           <section>
             <h3>Mensajes con {isStaff ? 'el cliente' : 'la gestoría'}</h3>
+            <p className="muted-small">
+              {isStaff
+                ? 'El cliente recibe un aviso por correo con cada mensaje que le escribas.'
+                : 'Te avisaremos por correo cuando la gestoría te escriba. Lo que escribas aquí le llega a la gestoría también por correo.'}
+            </p>
             {!messages.length && <p className="muted-small">Todavía no hay mensajes.</p>}
             <div className="messages">
               {messages.map(m => {
@@ -671,7 +676,7 @@ export function CaseDetail() {
             <form className="inline-form" onSubmit={e => {
               e.preventDefault();
               const body = msgText.trim();
-              if (body) run(() => api.sendMessage(caseItem.id, body).then(() => setMsgText('')), 'Mensaje enviado.');
+              if (body) run(() => api.sendMessage(caseItem.id, body).then(() => setMsgText('')), isStaff ? 'Mensaje enviado. El cliente recibirá un aviso por correo.' : 'Mensaje enviado. La gestoría recibirá un aviso por correo.');
             }}>
               <textarea rows={2} maxLength={2000} placeholder="Escribe un mensaje..." value={msgText} onChange={e => setMsgText(e.target.value)} />
               <button className="btn" disabled={busy || !msgText.trim()}>Enviar</button>
