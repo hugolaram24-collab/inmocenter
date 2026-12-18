@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+*.tsbuildinfo
+
+# Variables de entorno
+.env
+.env.local
+.env.*.local
+
+# Copias y paquetes temporales (no subir)
+_bloqueados/
+_bloque2_pendiente/
+_paquetes/
+copia_antes_*/
