@@ -173,3 +173,48 @@ input[name$="Dni"]{text-transform:uppercase}
 .quote.itp span small{display:block;font-weight:500;color:#6b778c;font-size:12px;margin-top:2px}
 .field-grid>*{min-width:0}.version-list b{overflow-wrap:anywhere}
 .quote span small{display:block;font-weight:500;color:#6b778c;font-size:12px;margin-top:2px}
+/* ===== Firma de documentos ===== */
+.sign-box{border:1px solid #dbe3ef;border-radius:16px;padding:18px;margin:20px 0;background:#fbfcfe}
+.sign-box h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:17px}
+.sign-box.signed{display:flex;align-items:center;gap:12px;background:#effbf5;border-color:#bfe9d6;color:#178a62;flex-wrap:wrap}
+.sign-box.signed div{flex:1;display:flex;flex-direction:column;gap:3px;color:#112746;min-width:180px}
+.sign-box.signed small{color:#47546a}
+.sign-doc{border:1px solid #e2e8f2;border-radius:12px;background:#fff;margin:8px 0;overflow:hidden}
+.sign-doc-head{width:100%;display:flex;align-items:center;gap:8px;padding:12px 14px;background:none;border:0;font:inherit;font-weight:700;color:#112746;cursor:pointer;text-align:left}
+.sign-doc-head span{margin-left:auto;color:#2367e8;font-size:13px;font-weight:600}
+.sign-doc-text{max-height:260px;overflow:auto;padding:0 16px 10px;font-size:13.5px;line-height:1.55;color:#33415c;border-top:1px solid #eef2f7}
+.sign-fields{margin:12px 0 4px}
+.sig-pad{position:relative;height:170px;border:2px dashed #b9c6da;border-radius:14px;background:#fff;margin:12px 0 10px;touch-action:none}
+.sig-pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;cursor:crosshair;touch-action:none}
+.sig-line{position:absolute;left:18px;right:18px;bottom:34px;border-top:1px solid #d5dde9;padding-top:4px;font-size:12px;color:#8a96a8;pointer-events:none}
+.sig-clear{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;gap:4px;border:1px solid #d9e1ec;background:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12.5px;color:#47546a;cursor:pointer}
+/* ===== Panel Resumen ===== */
+.dash{display:grid;gap:18px;margin-top:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:#fff;border:1px solid #e3e8f0;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.kpi span{font-size:13px;color:#5b6475;font-weight:600}
+.kpi b{font-size:28px;color:#112746;letter-spacing:-.5px}
+.kpi small{font-size:12px;color:#6b778c}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.dash-panel{background:#fff;border:1px solid #e3e8f0;border-radius:14px;padding:18px}
+.dash-panel h3{margin:0 0 14px;font-size:16px;display:flex;align-items:center;gap:8px}
+.hbars{display:grid;gap:9px}
+.hbar{display:grid;grid-template-columns:minmax(120px,190px) 1fr 34px;align-items:center;gap:10px;font-size:13.5px}
+.hbar-label{color:#33415c}
+.hbar-track{height:12px;background:#f1f4f9;border-radius:4px;overflow:hidden}
+.hbar-track i{display:block;height:100%;background:#2468ec;border-radius:0 4px 4px 0;min-width:4px}
+.hbar b{text-align:right;color:#112746}
+.vbars{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end;height:150px}
+.vbar{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.vbar b{font-size:12px;color:#112746;min-height:15px}
+.vbar-track{flex:1;width:100%;max-width:38px;display:flex;align-items:flex-end;background:#f6f8fb;border-radius:4px}
+.vbar-track i{display:block;width:100%;background:#2468ec;border-radius:4px 4px 0 0;min-height:2px}
+.vbar-track i.paid{background:#1f9d6b}
+.vbar small{font-size:12px;color:#6b778c}
+.pill{background:#fde8e8;color:#b42318;border-radius:999px;padding:1px 9px;font-size:12.5px}
+.attention{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.attention li{display:grid;grid-template-columns:20px minmax(170px,auto) 1fr auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid #eef2f7;border-radius:10px;font-size:14px}
+.attention li small{color:#6b778c}
+.att-incident svg{color:#b42318}.att-review svg{color:#2468ec}.att-pay svg{color:#b26a00}.att-sign svg{color:#7a5af8}.att-stale svg{color:#6b778c}
+@media (max-width:800px){.dash-grid{grid-template-columns:1fr}.attention li{grid-template-columns:20px 1fr}.attention li span,.attention li small{grid-column:2}.hbar{grid-template-columns:110px 1fr 30px}}
+@media (min-width:1051px) and (max-width:1679px){.links .nav-optional{display:none}}

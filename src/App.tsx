@@ -1,5 +1,5 @@
 import * as api from './backend';
-import { Auth, MyCases, Admin, CaseDetail, NewPassword, MyAccount, AccountLinks, LoginHint, LoginModal } from './Portal';
+import { Auth, MyCases, Admin, CaseDetail, NewPassword, MyAccount, AccountLinks, LoginHint, LoginModal, useAuthState } from './Portal';
 import { saveDraft, loadDraft, clearDraft, saveDraftFiles, loadDraftFiles } from './draft';
 import { BudgetPreview } from './Payments';
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -31,6 +31,8 @@ import { AddressField, type AddressCandidate } from './address';
 import { VersionPicker, ValuationCard, type Estimate } from './VehicleFields';
 import { loadVehicleIndex, brandNames, loadBrand, modelNames, fiscalValue, bracketPrice, findVersions, approxFromVersions, yearsOfUse, isCaravan, isMotorbike, type VersionRow, type VehicleIndex } from './vehicles';
 import { estimateItp } from './itp';
+import { SignDocuments } from './SignDocuments';
+import { SIGN_VERSION, type SignedPdf } from './signatures';
 import { parseDate } from './validation';
 type FormData = TransferForm;
 const empty: Partial<FormData> = {
@@ -89,11 +91,11 @@ function Header() {
           <Link onClick={() => setOpen(false)} to="/como-funciona">
             Cómo funciona
           </Link>
-          <Link onClick={() => setOpen(false)} to="/documentacion">
+          <Link className="nav-optional" onClick={() => setOpen(false)} to="/documentacion">
             Documentación
           </Link>
           <AccountLinks onClick={() => setOpen(false)} />
-          <Link onClick={() => setOpen(false)} to="/?ir=faq">
+          <Link className="nav-optional" onClick={() => setOpen(false)} to="/?ir=faq">
             Preguntas frecuentes
           </Link>
           <Link onClick={() => setOpen(false)} to="/?ir=contacto">
@@ -622,6 +624,8 @@ function Transfer() {
   });
   // ─── Borrador: no perder lo rellenado ───────────────────────────
   const [showLogin, setShowLogin] = useState(false);
+  const [signedDocs, setSignedDocs] = useState<SignedPdf | null>(null);
+  const { session: authSession } = useAuthState();
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
   const [welcome] = useState(() => api.takeAuthMessage());
   const restored = useRef(false);
@@ -958,6 +962,11 @@ function Transfer() {
         setMessage('Faltan documentos obligatorios. Vuelve al paso «Archivos» para añadirlos.');
         return;
       }
+      if (!signedDocs) {
+        setMessage('Antes de enviar, firma la protección de datos y el mandato (más arriba).');
+        document.querySelector('.sign-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       setSending(true);
       try {
         await api.refreshSession();
@@ -966,8 +975,10 @@ function Transfer() {
           const file = files[code];
           if (file) await api.uploadDocument(id, code, file);
         }
+        await api.saveSignature(id, signedDocs, SIGN_VERSION);
         const ref = await api.submitCase(id);
         setReference(ref);
+        setSignedDocs(null);
         clearDraft();
         setRestoredAt(null);
         setStep(8);
@@ -1389,6 +1400,37 @@ function Transfer() {
                   <input type="checkbox" {...register('exactitud')} /> Confirmo que los datos son correctos.
                 </label>
                 {errors.exactitud && <small className="error">{errors.exactitud.message}</small>}
+                {authSession ? (
+                  <SignDocuments
+                    context={{
+                      plate: v.matricula,
+                      brand: v.marca,
+                      model: v.modelo,
+                      operation: caseData.operation,
+                      buyerName: `${v.compradorNombre ?? ''} ${v.compradorApellidos ?? ''}`.trim(),
+                      sellerName: `${v.vendedorNombre ?? ''} ${v.vendedorApellidos ?? ''}`.trim(),
+                    }}
+                    buyer={{ name: `${v.compradorNombre ?? ''} ${v.compradorApellidos ?? ''}`.trim(), dni: v.compradorDni ?? '' }}
+                    seller={{ name: `${v.vendedorNombre ?? ''} ${v.vendedorApellidos ?? ''}`.trim(), dni: v.vendedorDni ?? '' }}
+                    email={authSession.user?.email ?? ''}
+                    signed={signedDocs}
+                    onSigned={(pdf) => {
+                      setSignedDocs(pdf);
+                      setMessage('');
+                    }}
+                  />
+                ) : (
+                  <div className="sign-box">
+                    <h3>Firma de documentos</h3>
+                    <p className="field-hint">
+                      Para enviar la solicitud tendrás que firmar la protección de datos y el mandato a la gestoría. Primero
+                      entra en tu cuenta o créala: no perderás nada de lo que has rellenado.
+                    </p>
+                    <button type="button" className="btn" onClick={() => setShowLogin(true)}>
+                      Entrar o crear cuenta para firmar
+                    </button>
+                  </div>
+                )}
               </>
             )}
             {step === 8 && (

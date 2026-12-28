@@ -835,3 +835,66 @@ Object.assign(ERRORS, {
   'Invalid amount': 'El importe no es válido (mínimo 0,50 €, máximo 20.000 €, sin cantidades negativas).',
   'Payment not pending': 'Ese pago ya no está pendiente.'
 });
+
+// ─── Firmas (protección de datos + mandato) ─────────────────────────
+export type CaseSignature = {
+  id: string;
+  case_id: string;
+  signer_name: string;
+  signer_dni: string;
+  signer_role: string;
+  documents: string[];
+  text_version: string;
+  text_sha256: string;
+  file_sha256: string;
+  storage_path: string;
+  signed_at: string;
+  ip: string | null;
+  user_agent: string | null;
+};
+
+export async function caseSignatures(caseId: string): Promise<CaseSignature[]> {
+  return request(`/rest/v1/case_signatures?case_id=eq.${caseId}&select=*&order=signed_at.desc`);
+}
+
+/** Sube el PDF firmado al expediente y deja constancia en la base de datos. */
+export async function saveSignature(
+  caseId: string,
+  pdf: { blob: Blob; textSha: string; fileSha: string; signer: { role: string; name: string; dni: string; representing?: string } },
+  version: string
+) {
+  const session = await refreshSession();
+  if (!session) throw new Error('Inicia sesión');
+  const path = `${caseId}/firmas/${crypto.randomUUID()}.pdf`;
+  const r = await fetch(`${url}/storage/v1/object/case-documents/${path}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/pdf', 'x-upsert': 'false' },
+    body: pdf.blob
+  });
+  if (!r.ok) throw new Error('No se ha podido guardar el documento firmado');
+  return request('/rest/v1/rpc/record_case_signature', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_case_id: caseId,
+      p_storage_path: path,
+      p_signer_role: pdf.signer.role,
+      p_signer_name: pdf.signer.name,
+      p_signer_dni: pdf.signer.dni,
+      p_representing: pdf.signer.representing ?? '',
+      p_documents: ['rgpd', 'mandato'],
+      p_text_version: version,
+      p_text_sha256: pdf.textSha,
+      p_file_sha256: pdf.fileSha
+    })
+  });
+}
+
+// ─── Panel «Resumen» ────────────────────────────────────────────────
+export const dashPayments = (): Promise<{ case_id: string; status: string; amount_cents: number; created_at: string; paid_at: string | null }[]> =>
+  request('/rest/v1/case_payments?select=case_id,status,amount_cents,created_at,paid_at');
+export const dashHistory = (): Promise<{ case_id: string; new_status: string; changed_at: string }[]> =>
+  request('/rest/v1/case_status_history?select=case_id,new_status,changed_at&order=changed_at.asc');
+export const dashDocuments = (): Promise<{ case_id: string; status: string; requirement_code: string; created_at: string }[]> =>
+  request('/rest/v1/case_documents?select=case_id,status,requirement_code,created_at');
+export const dashSignedCases = async (): Promise<string[]> =>
+  ((await request('/rest/v1/case_signatures?select=case_id')) as { case_id: string }[]).map(x => x.case_id);

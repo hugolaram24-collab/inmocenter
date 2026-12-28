@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import * as api from './backend';
 import { A9Panel } from './A9Panel';
 import { PaymentPanel, PricingAdmin } from './Payments';
+import { SignDocuments } from './SignDocuments';
+import { Dashboard } from './Dashboard';
+import { SIGN_VERSION, type SignedPdf } from './signatures';
 import { PhotoOrFile, prepareFile } from './upload';
 
 const fmtDate = (iso: string) =>
@@ -424,6 +427,8 @@ export function CaseDetail() {
   const [showOld, setShowOld] = useState(false);
   const [staff, setStaff] = useState<api.StaffMember[]>([]);
   const [contact, setContact] = useState<api.ClientContact | null>(null);
+  const [signatures, setSignatures] = useState<api.CaseSignature[]>([]);
+  const [signedNow, setSignedNow] = useState<SignedPdf | null>(null);
 
   const isStaff = role === 'admin' || role === 'employee';
 
@@ -449,6 +454,7 @@ export function CaseDetail() {
       setHistory(h);
       setMessages(m);
       setNotes(n);
+      setSignatures(await api.caseSignatures(id).catch(() => []));
       if (r === 'admin') setStaff(await api.listStaff().catch(() => []));
       if (staff) setContact(await api.caseClientContact(id).catch(() => null));
       setError('');
@@ -587,6 +593,49 @@ export function CaseDetail() {
               </div>
             </section>
           )}
+
+          <section>
+            <h3>Protección de datos y mandato</h3>
+            {signatures.length ? (
+              signatures.map(sg => (
+                <div className="portal-case doc-row" key={sg.id}>
+                  <div className="case-head">
+                    <span>
+                      <b>Firmado por {sg.signer_name}</b> ({sg.signer_role}, DNI/NIE {sg.signer_dni})
+                      <small className="muted-small" style={{ display: 'block' }}>
+                        {new Date(sg.signed_at).toLocaleString('es-ES')} · Texto versión {sg.text_version}
+                        {isStaff && sg.ip ? ` · IP ${sg.ip}` : ''}
+                      </small>
+                    </span>
+                    <button className="portal-link" onClick={() => view(sg.storage_path)}>Ver PDF firmado</button>
+                  </div>
+                </div>
+              ))
+            ) : isStaff ? (
+              <p className="notice">El cliente todavía no ha firmado la protección de datos ni el mandato.</p>
+            ) : ['finished', 'cancelled'].includes(caseItem.status) ? (
+              <p className="muted-small">No hay documentos firmados en este expediente.</p>
+            ) : (
+              <SignDocuments
+                context={{
+                  plate: caseItem.vehicle_plate,
+                  brand: caseItem.vehicle_brand,
+                  model: caseItem.vehicle_model,
+                  operation: caseItem.operation,
+                  buyerName: [form.compradorNombre, form.compradorApellidos].filter(Boolean).join(' '),
+                  sellerName: [form.vendedorNombre, form.vendedorApellidos].filter(Boolean).join(' ')
+                }}
+                buyer={{ name: [form.compradorNombre, form.compradorApellidos].filter(Boolean).join(' '), dni: String(form.compradorDni ?? '') }}
+                seller={{ name: [form.vendedorNombre, form.vendedorApellidos].filter(Boolean).join(' '), dni: String(form.vendedorDni ?? '') }}
+                email={api.getSession()?.user?.email ?? ''}
+                signed={signedNow}
+                onSigned={pdf => {
+                  setSignedNow(pdf);
+                  if (pdf) run(() => api.saveSignature(caseItem.id, pdf, SIGN_VERSION).then(() => setSignedNow(null)), 'Documentos firmados y guardados en tu expediente.');
+                }}
+              />
+            )}
+          </section>
 
           <section>
             <h3>Documentación</h3>
@@ -735,7 +784,7 @@ const DASH_GROUPS: { label: string; statuses: string[] }[] = [
 
 export function Admin() {
   const [role, setRole] = useState<api.Role | ''>('');
-  const [tab, setTab] = useState<'cases' | 'documents' | 'team' | 'pricing'>('cases');
+  const [tab, setTab] = useState<'summary' | 'cases' | 'documents' | 'team' | 'pricing'>('summary');
   const [staff, setStaff] = useState<api.StaffMember[]>([]);
   const [inA9, setInA9] = useState<Set<string>>(new Set());
   const [newEmail, setNewEmail] = useState('');
@@ -811,6 +860,7 @@ export function Admin() {
         <>
           <p>Perfil autorizado: {role === 'admin' ? 'Administrador' : 'Empleado'}</p>
           <div className="portal-tabs">
+            <button className={tab === 'summary' ? 'tab-on' : ''} onClick={() => setTab('summary')}>Resumen</button>
             <button className={tab === 'cases' ? 'tab-on' : ''} onClick={() => setTab('cases')}>Expedientes</button>
             {role === 'admin' && (
               <button className={tab === 'documents' ? 'tab-on' : ''} onClick={() => setTab('documents')}>Configuración de documentos</button>
@@ -823,7 +873,9 @@ export function Admin() {
             )}
           </div>
 
-          {tab === 'cases' ? (
+          {tab === 'summary' ? (
+            <Dashboard cases={cases} />
+          ) : tab === 'cases' ? (
             <>
               <div className="dash-cards">
                 {DASH_GROUPS.map(g => (
