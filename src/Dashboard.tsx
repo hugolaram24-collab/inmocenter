@@ -21,6 +21,7 @@ export function Dashboard({ cases }: { cases: api.CaseRecord[] }) {
   const [hist, setHist] = useState<Hist[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [signed, setSigned] = useState<Set<string>>(new Set());
+  const [reviews, setReviews] = useState<api.Review[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,9 +29,10 @@ export function Dashboard({ cases }: { cases: api.CaseRecord[] }) {
       api.dashPayments().catch(() => []),
       api.dashHistory().catch(() => []),
       api.dashDocuments().catch(() => []),
-      api.dashSignedCases().catch(() => [])
-    ]).then(([p, h, d, s]) => {
-      setPays(p); setHist(h); setDocs(d); setSigned(new Set(s));
+      api.dashSignedCases().catch(() => []),
+      api.allReviews().catch(() => [])
+    ]).then(([p, h, d, s, r]) => {
+      setPays(p); setHist(h); setDocs(d); setSigned(new Set(s)); setReviews(r);
     }).finally(() => setLoading(false));
   }, [cases]);
 
@@ -123,6 +125,11 @@ export function Dashboard({ cases }: { cases: api.CaseRecord[] }) {
           <span>Tiempo medio por trámite</span>
           <b>{stats.avgDays === null ? '—' : `${stats.avgDays < 10 ? stats.avgDays.toFixed(1).replace('.', ',') : Math.round(stats.avgDays)} días`}</b>
           <small>{stats.avgDays === null ? 'Aún no hay trámites terminados' : `De solicitud recibida a terminado · ${stats.durationsN} trámites`}</small>
+        </div>
+        <div className="kpi">
+          <span>Valoración de los clientes</span>
+          <b>{reviews.length ? `${(reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1).replace('.', ',')} ★` : '—'}</b>
+          <small>{reviews.length ? `${reviews.length} valoraci${reviews.length === 1 ? 'ón' : 'ones'} · ${reviews.filter(r => r.rating <= 3).length} con 3 o menos` : 'Se pide al terminar cada trámite'}</small>
         </div>
       </div>
 

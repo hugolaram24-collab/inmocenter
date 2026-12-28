@@ -5,7 +5,12 @@ import { A9Panel } from './A9Panel';
 import { PaymentPanel, PricingAdmin } from './Payments';
 import { SignDocuments } from './SignDocuments';
 import { Dashboard } from './Dashboard';
+import { downloadInvoice } from './invoice';
+import { exportCases } from './exportCsv';
+import { COMPANY } from './company';
 import { SIGN_VERSION, type SignedPdf } from './signatures';
+import { Download, ShieldCheck } from 'lucide-react';
+import { InstallButton } from './install';
 import { PhotoOrFile, prepareFile } from './upload';
 
 const fmtDate = (iso: string) =>
@@ -365,7 +370,7 @@ export function MyCases() {
 
   return (
     <main className="shell legal">
-      <h1>Mis transferencias</h1>
+      <div className="title-row"><h1>Mis transferencias</h1><InstallButton className="btn ghost" /></div>
       <p>Consulta tus solicitudes y su estado. Solo se muestran expedientes a los que tienes acceso.</p>
       {welcome && <p className="success-msg">{welcome}</p>}
       {loading && <p>Cargando...</p>}
@@ -408,6 +413,10 @@ const MANAGE_STATUSES = ['received', 'pending_documents', 'reviewing', 'document
   'pending_payment', 'processing', 'finished', 'incident', 'cancelled'];
 
 export function CaseDetail() {
+  return <StaffGate><CaseDetailInner /></StaffGate>;
+}
+
+function CaseDetailInner() {
   const { id } = useParams();
   const [search] = useSearchParams();
   const payReturn = search.get('pago');
@@ -429,6 +438,8 @@ export function CaseDetail() {
   const [contact, setContact] = useState<api.ClientContact | null>(null);
   const [signatures, setSignatures] = useState<api.CaseSignature[]>([]);
   const [signedNow, setSignedNow] = useState<SignedPdf | null>(null);
+  const [invoices, setInvoices] = useState<api.Invoice[]>([]);
+  const [clientReview, setClientReview] = useState<api.Review | null>(null);
 
   const isStaff = role === 'admin' || role === 'employee';
 
@@ -455,6 +466,8 @@ export function CaseDetail() {
       setMessages(m);
       setNotes(n);
       setSignatures(await api.caseSignatures(id).catch(() => []));
+      setInvoices(await api.caseInvoices(id).catch(() => []));
+      setClientReview(await api.caseReview(id).catch(() => null));
       if (r === 'admin') setStaff(await api.listStaff().catch(() => []));
       if (staff) setContact(await api.caseClientContact(id).catch(() => null));
       setError('');
@@ -591,6 +604,37 @@ export function CaseDetail() {
                   </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          {caseItem.status === 'finished' && (isStaff ? (
+            clientReview && (
+              <section>
+                <h3>Valoración del cliente</h3>
+                <p className="stars-static" aria-label={`${clientReview.rating} de 5 estrellas`}>{'★'.repeat(clientReview.rating)}<span>{'★'.repeat(5 - clientReview.rating)}</span></p>
+                {clientReview.comment && <p className="muted-small">«{clientReview.comment}»</p>}
+              </section>
+            )
+          ) : (
+            <ReviewCard caseId={caseItem.id} review={clientReview} onSaved={setClientReview} />
+          ))}
+
+          {invoices.length > 0 && (
+            <section>
+              <h3>Facturas</h3>
+              {invoices.map(inv => (
+                <div className="portal-case doc-row" key={inv.id}>
+                  <div className="case-head">
+                    <span>
+                      <b>{COMPANY.invoiceTitle} {inv.full_number}</b> · {new Date(inv.issued_at).toLocaleDateString('es-ES')} · {api.euros(inv.total_cents / 100)}
+                      {inv.series.startsWith('PRUEBA') && <small className="muted-small"> (pago de prueba)</small>}
+                    </span>
+                    <button className="portal-link" onClick={() => downloadInvoice(inv, caseItem.vehicle_plate).catch(e => setError(api.friendlyError(e)))}>
+                      Descargar PDF
+                    </button>
+                  </div>
+                </div>
+              ))}
             </section>
           )}
 
@@ -783,6 +827,10 @@ const DASH_GROUPS: { label: string; statuses: string[] }[] = [
 ];
 
 export function Admin() {
+  return <StaffGate><AdminInner /></StaffGate>;
+}
+
+function AdminInner() {
   const [role, setRole] = useState<api.Role | ''>('');
   const [tab, setTab] = useState<'summary' | 'cases' | 'documents' | 'team' | 'pricing'>('summary');
   const [staff, setStaff] = useState<api.StaffMember[]>([]);
@@ -795,6 +843,10 @@ export function Admin() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<string>('active');
+  const today = new Date();
+  const [expFrom, setExpFrom] = useState(new Date(today.getFullYear(), today.getMonth(), 1).toLocaleDateString('sv-SE'));
+  const [expTo, setExpTo] = useState(today.toLocaleDateString('sv-SE'));
+  const [expMsg, setExpMsg] = useState('');
 
   async function load() {
     try {
@@ -896,6 +948,20 @@ export function Admin() {
                 </select>
               </div>
 
+              <details className="export-box">
+                <summary><Download size={16} /> Exportar a Excel</summary>
+                <div className="export-row">
+                  <label className="field"><span>Desde</span><input type="date" value={expFrom} onChange={e => setExpFrom(e.target.value)} /></label>
+                  <label className="field"><span>Hasta</span><input type="date" value={expTo} onChange={e => setExpTo(e.target.value)} /></label>
+                  <button className="btn" onClick={async () => {
+                    setExpMsg('');
+                    try { const n = await exportCases(cases, expFrom, expTo); setExpMsg(n ? `Descargado: ${n} expedientes.` : 'No hay expedientes en esas fechas.'); }
+                    catch (e) { setExpMsg(api.friendlyError(e)); }
+                  }}><Download size={16} /> Descargar</button>
+                </div>
+                <p className="muted-small">Incluye datos del vehículo, comprador y vendedor, importes cobrados y número de factura. Se abre con Excel o Google Sheets.{expMsg && <b> {expMsg}</b>}</p>
+              </details>
+
               <p className="muted-small">Mostrando {visible.length} de {cases.length} expedientes</p>
               <div className="table-wrap">
                 <table className="cases-table">
@@ -962,6 +1028,144 @@ export function Admin() {
           )}
         </>
       )}
+    </main>
+  );
+}
+
+/* ============================================================
+   VALORACIÓN DEL CLIENTE (al terminar el trámite)
+   ============================================================ */
+function ReviewCard({ caseId, review, onSaved }: { caseId: string; review: api.Review | null; onSaved: (r: api.Review) => void }) {
+  const [rating, setRating] = useState(review?.rating ?? 0);
+  const [hover, setHover] = useState(0);
+  const [comment, setComment] = useState(review?.comment ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [edit, setEdit] = useState(!review);
+  const google = COMPANY.googleReviewUrl;
+
+  if (review && !edit) {
+    return (
+      <section className="review-card done">
+        <h3>¡Gracias por tu valoración!</h3>
+        <p className="stars-static" aria-label={`${review.rating} de 5 estrellas`}>{'★'.repeat(review.rating)}<span>{'★'.repeat(5 - review.rating)}</span></p>
+        {review.rating >= 4 && google && (
+          <p>
+            ¿Nos ayudas con una reseña en Google? A otras personas les sirve mucho.{' '}
+            <a className="btn" href={google} target="_blank" rel="noreferrer">Dejar reseña en Google</a>
+          </p>
+        )}
+        <button className="portal-link" onClick={() => setEdit(true)}>Cambiar mi valoración</button>
+      </section>
+    );
+  }
+  return (
+    <section className="review-card" id="valorar">
+      <h3>¿Qué tal ha ido tu transferencia?</h3>
+      <p className="muted-small">Tu opinión nos ayuda a mejorar. Solo la ve la gestoría.</p>
+      <div className="stars" role="radiogroup" aria-label="Valoración" onMouseLeave={() => setHover(0)}>
+        {[1, 2, 3, 4, 5].map(n => (
+          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} estrella${n > 1 ? 's' : ''}`}
+            className={(hover || rating) >= n ? 'on' : ''} onMouseEnter={() => setHover(n)} onClick={() => setRating(n)}>★</button>
+        ))}
+      </div>
+      <textarea placeholder="Cuéntanos qué te ha parecido (opcional)" maxLength={1000} value={comment} onChange={e => setComment(e.target.value)} />
+      {err && <p className="error">{err}</p>}
+      <button className="btn" disabled={busy || !rating} onClick={async () => {
+        setBusy(true); setErr('');
+        try {
+          await api.submitReview(caseId, rating, comment);
+          onSaved({ case_id: caseId, rating, comment: comment.trim() || null, created_at: new Date().toISOString() });
+          setEdit(false);
+        } catch (e) { setErr(api.friendlyError(e)); } finally { setBusy(false); }
+      }}>Enviar valoración</button>
+    </section>
+  );
+}
+
+/* ============================================================
+   VERIFICACIÓN EN DOS PASOS (solo personal de la gestoría)
+   Los clientes pasan directamente. El personal debe escribir el
+   código de su app de autenticación antes de ver datos de clientes.
+   ============================================================ */
+function StaffGate({ children }: { children: React.ReactNode }) {
+  const [st, setSt] = useState<api.StaffStatus | null | 'loading'>('loading');
+  const [factorId, setFactorId] = useState('');
+  const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        if (!(await api.refreshSession())) return setSt(null);
+        const s = await api.staffStatus();
+        setSt(s);
+        if (api.needsMfa(s) && s.has_mfa) {
+          const f = (await api.mfaFactors()).find(x => x.status === 'verified');
+          if (f) setFactorId(f.id);
+        }
+      } catch { setSt(null); }
+    })();
+  }, []);
+
+  if (st === 'loading') return <main className="page"><p>Cargando…</p></main>;
+  if (!api.needsMfa(st)) return <>{children}</>;
+  const status = st as api.StaffStatus;
+
+  async function verify() {
+    setBusy(true); setErr('');
+    try {
+      await api.mfaVerify(enroll?.id ?? factorId, code);
+      setSt({ ...status, aal: 'aal2', has_mfa: true });
+    } catch (e) { setErr(api.friendlyError(e)); } finally { setBusy(false); }
+  }
+  const codeInput = (
+    <form className="mfa-code" onSubmit={e => { e.preventDefault(); if (code.replace(/\D/g, '').length === 6) verify(); }}>
+      <label className="field"><span>Código de 6 cifras</span>
+        <input inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus value={code}
+          onChange={e => setCode(e.target.value.replace(/[^\d ]/g, ''))} placeholder="123456" />
+      </label>
+      {err && <p className="error">{err}</p>}
+      <button className="btn" disabled={busy || code.replace(/\D/g, '').length !== 6}>Verificar</button>
+    </form>
+  );
+
+  return (
+    <main className="page narrow">
+      <section className="card mfa-card">
+        <h1><ShieldCheck size={26} /> Verificación en dos pasos</h1>
+        {status.has_mfa && !enroll ? (
+          <>
+            <p>Abre tu app de autenticación (Google Authenticator, Microsoft Authenticator…) y escribe el código de <b>Inmocenter</b>.</p>
+            {codeInput}
+            <p className="muted-small">¿Has perdido el móvil? Pide al administrador que te quite la verificación para volver a configurarla.</p>
+          </>
+        ) : !enroll ? (
+          <>
+            <p>Para proteger los datos de los clientes, el personal de la gestoría tiene que activar un segundo paso al entrar: además de la contraseña, un código que cambia cada 30 segundos en tu móvil.</p>
+            <ol className="mfa-steps">
+              <li>Instala en el móvil <b>Google Authenticator</b> o <b>Microsoft Authenticator</b> (gratis).</li>
+              <li>Pulsa el botón y escanea el código QR con la app.</li>
+              <li>Escribe el código de 6 cifras que te aparece.</li>
+            </ol>
+            {err && <p className="error">{err}</p>}
+            <button className="btn" disabled={busy} onClick={async () => {
+              setBusy(true); setErr('');
+              try { setEnroll(await api.mfaEnroll()); } catch (e) { setErr(api.friendlyError(e)); } finally { setBusy(false); }
+            }}>Configurar ahora</button>
+          </>
+        ) : (
+          <>
+            <p>Escanea este código con la app de autenticación:</p>
+            <img className="mfa-qr" src={enroll.qr} alt="Código QR para la app de autenticación" />
+            <p className="muted-small">¿No puedes escanearlo? Añade la cuenta a mano con esta clave: <code>{enroll.secret}</code></p>
+            {codeInput}
+          </>
+        )}
+        <p><Link to="/">← Volver al inicio</Link></p>
+      </section>
     </main>
   );
 }

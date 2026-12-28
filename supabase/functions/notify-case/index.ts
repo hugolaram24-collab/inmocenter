@@ -3,7 +3,7 @@
 // Avisos por correo del expediente:
 //   { event: "status",   history_id }  → cambio de estado
 //   { event: "document", document_id } → documento rechazado / a sustituir
-//   { event: "reminders" }             → recordatorios diarios (pg_cron)
+//   { event: "reminders" }             → recordatorios diarios y petición de valoración (pg_cron)
 // La llama la base de datos. Cada aviso se registra en case_notifications
 // y no se repite. Desplegar con "Verify JWT" OFF.
 // Secretos: BREVO_API_KEY, MAIL_FROM, MAIL_FROM_NAME (opc.), SITE_URL (opc.)
@@ -274,7 +274,45 @@ async function onReminders(now = Date.now()) {
       console.error('recordatorio', c.reference, e);
     }
   }
-  return { reminders: out };
+  return { reminders: out, reviews: await onReviews(now) };
+}
+
+/* ---------------- Petición de valoración (1 día después de terminar) ---------------- */
+export function reviewMail(c: Case): Mail {
+  return {
+    subject: `¿Qué tal ha ido tu transferencia ${c.reference}?`,
+    title: '¿Nos das tu opinión?',
+    button: 'Valorar en 10 segundos',
+    link: caseLink(c),
+    html: `Tu transferencia <b>${esc(c.reference)}</b> (${esc(c.vehicle_plate)}) ya está terminada. ¡Gracias por confiar en nosotros!<br><br>¿Nos dices qué tal ha ido? Solo tienes que elegir de 1 a 5 estrellas en tu expediente. Nos ayuda mucho a mejorar.`
+  };
+}
+
+async function onReviews(now = Date.now()) {
+  const out: string[] = [];
+  const since = new Date(now - 30 * 86400_000).toISOString();
+  const until = new Date(now - 86400_000).toISOString();
+  const done: { case_id: string }[] = await rest(
+    `/rest/v1/case_status_history?new_status=eq.finished&changed_at=gte.${since}&changed_at=lte.${until}&select=case_id`
+  );
+  for (const caseId of new Set(done.map(d => d.case_id))) {
+    try {
+      const c = await getCase(caseId);
+      if (!c || c.status !== 'finished') continue;
+      const rv = await rest(`/rest/v1/case_reviews?case_id=eq.${caseId}&select=case_id`);
+      if (rv.length) continue;
+      const id = await claim(caseId, 'review', 'ask');
+      if (!id) continue;
+      const client = await person(c.client_id);
+      if (!client) { await release(id); continue; }
+      try { await sendMail([client], reviewMail(c)); } catch (e) { await release(id); throw e; }
+      await markSent(id, [client]);
+      out.push(c.reference);
+    } catch (e) {
+      console.error('valoración', caseId, e);
+    }
+  }
+  return out;
 }
 
 export async function handler(req: Request): Promise<Response> {

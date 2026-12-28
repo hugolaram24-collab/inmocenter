@@ -572,6 +572,8 @@ export const DOC_STATUS: Record<string, string> = {
 
 // Mensajes de error de la base de datos traducidos para el usuario.
 const ERRORS: Record<string, string> = {
+  'Invalid TOTP code entered': 'El código no es correcto o ha caducado. Escribe el que aparece ahora en la app.',
+  'Invalid rating': 'Elige de 1 a 5 estrellas.',
   'Forbidden': 'No tienes permiso para hacer esto en este expediente.',
   'Reason required': 'Escribe el motivo antes de rechazar o pedir sustitución.',
   'Required documents must be accepted':
@@ -725,7 +727,9 @@ export function cachedRole(): Role | null {
 }
 
 export async function loadRole(): Promise<Role> {
-  const r = await myRole();
+  // Rol real (aunque falte el código de verificación): sirve para el menú.
+  const st = await staffStatus().catch(() => null);
+  const r = (st?.role as Role) ?? (await myRole());
   sessionStorage.setItem(ROLE_KEY, r);
   window.dispatchEvent(new Event('inmocenter-auth'));
   return r;
@@ -898,3 +902,53 @@ export const dashDocuments = (): Promise<{ case_id: string; status: string; requ
   request('/rest/v1/case_documents?select=case_id,status,requirement_code,created_at');
 export const dashSignedCases = async (): Promise<string[]> =>
   ((await request('/rest/v1/case_signatures?select=case_id')) as { case_id: string }[]).map(x => x.case_id);
+
+// ─── Facturas ───────────────────────────────────────────────────────
+export type Invoice = {
+  id: string; case_id: string; payment_id: string; series: string; number: number; full_number: string;
+  issued_at: string; client_name: string; client_nif: string; client_address: string;
+  fee: number; tax_dgt: number; itp: number; other: number; other_label: string | null; total_cents: number;
+};
+export const caseInvoices = (caseId: string): Promise<Invoice[]> =>
+  request(`/rest/v1/invoices?case_id=eq.${caseId}&select=*&order=issued_at.asc`);
+export const allInvoices = (): Promise<Invoice[]> => request('/rest/v1/invoices?select=*&order=issued_at.asc');
+export const allPayments = (): Promise<{ id: string; case_id: string; status: string; fee: number; tax_dgt: number; itp: number; other: number; amount_cents: number; paid_at: string | null; livemode: boolean | null }[]> =>
+  request('/rest/v1/case_payments?select=id,case_id,status,fee,tax_dgt,itp,other,amount_cents,paid_at,livemode');
+
+// ─── Valoraciones ───────────────────────────────────────────────────
+export type Review = { case_id: string; rating: number; comment: string | null; created_at: string };
+export const caseReview = async (caseId: string): Promise<Review | null> =>
+  ((await request(`/rest/v1/case_reviews?case_id=eq.${caseId}&select=case_id,rating,comment,created_at`)) as Review[])[0] ?? null;
+export const allReviews = (): Promise<Review[]> => request('/rest/v1/case_reviews?select=case_id,rating,comment,created_at');
+export const submitReview = (caseId: string, rating: number, comment: string) =>
+  request('/rest/v1/rpc/submit_case_review', { method: 'POST', body: JSON.stringify({ p_case_id: caseId, p_rating: rating, p_comment: comment }) });
+
+// ─── Verificación en dos pasos (personal de la gestoría) ────────────
+export type StaffStatus = { role: string; aal: 'aal1' | 'aal2'; has_mfa: boolean };
+export const staffStatus = (): Promise<StaffStatus> => request('/rest/v1/rpc/my_staff_status', { method: 'POST', body: '{}' });
+export const needsMfa = (st: StaffStatus | null) => !!st && (st.role === 'admin' || st.role === 'employee') && st.aal !== 'aal2';
+
+type Factor = { id: string; factor_type: string; status: 'verified' | 'unverified'; friendly_name?: string };
+export async function mfaFactors(): Promise<Factor[]> {
+  const u = await request('/auth/v1/user');
+  return (u?.factors ?? []).filter((f: Factor) => f.factor_type === 'totp');
+}
+export async function mfaEnroll(): Promise<{ id: string; qr: string; secret: string }> {
+  // Borra intentos anteriores sin terminar para que no se acumulen
+  for (const f of await mfaFactors()) if (f.status === 'unverified') await request(`/auth/v1/factors/${f.id}`, { method: 'DELETE' }).catch(() => undefined);
+  const r = await request('/auth/v1/factors', {
+    method: 'POST',
+    body: JSON.stringify({ factor_type: 'totp', friendly_name: 'Inmocenter ' + new Date().toISOString().slice(0, 16) })
+  });
+  return { id: r.id, qr: r.totp.qr_code, secret: r.totp.secret };
+}
+/** Comprueba el código de 6 cifras y deja la sesión verificada (aal2). */
+export async function mfaVerify(factorId: string, code: string) {
+  const ch = await request(`/auth/v1/factors/${factorId}/challenge`, { method: 'POST', body: '{}' });
+  const s = await request(`/auth/v1/factors/${factorId}/verify`, {
+    method: 'POST',
+    body: JSON.stringify({ challenge_id: ch.id, code: code.replace(/\s/g, '') })
+  });
+  saveSession({ ...s, expires_at: Date.now() + s.expires_in * 1000 });
+  await loadRole().catch(() => undefined);
+}

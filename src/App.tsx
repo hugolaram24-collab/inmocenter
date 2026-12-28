@@ -1,4 +1,5 @@
 import * as api from './backend';
+import { InstallButton } from './install';
 import { Auth, MyCases, Admin, CaseDetail, NewPassword, MyAccount, AccountLinks, LoginHint, LoginModal, useAuthState } from './Portal';
 import { saveDraft, loadDraft, clearDraft, saveDraftFiles, loadDraftFiles } from './draft';
 import { BudgetPreview } from './Payments';
@@ -1524,6 +1525,7 @@ function Footer() {
           <Link to="/servicios">Servicios</Link>
           <Link to="/como-funciona">Cómo funciona</Link>
           <Link to="/?ir=faq">Preguntas frecuentes</Link>
+          <InstallButton className="footer-install" />
         </div>
         <div>
           <h4>Información legal</h4>
