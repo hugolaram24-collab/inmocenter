@@ -247,3 +247,23 @@ input[name$="Dni"]{text-transform:uppercase}
 .install-ios ol{margin:8px 0 0;padding-left:20px}
 .install-close{position:absolute;top:10px;right:10px;background:none;border:0;color:#5b6475}
 .mfa-card p.error{color:#c52c43;font-size:13px}
+/* ── Valora tu coche ─────────────────────────────────────────── */
+.valuator-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;max-width:1100px;margin:auto;align-items:start}
+.valuator-form{max-width:none;margin:0}
+.valuator-form .field-wide{grid-column:1/-1}
+.field .opt{font-style:normal;font-weight:600;color:#8a97ab}
+.valuator-result{position:sticky;top:100px;background:#fff;border:1px solid #e4eaf4;border-radius:20px;padding:26px;box-shadow:0 15px 50px #1b376311}
+.vr-empty{text-align:center;color:#7b8ca2;padding:40px 10px;display:flex;flex-direction:column;align-items:center;gap:14px;font-size:14px;line-height:1.6}
+.vr-empty svg{color:#2569eb}
+.vr-label{font-size:11px;letter-spacing:1.6px;font-weight:900;color:#2167e9;text-transform:uppercase}
+.vr-price{font-size:clamp(28px,3.4vw,38px);font-weight:900;letter-spacing:-1.2px;color:#102441;margin:8px 0 4px;line-height:1.15}
+.vr-sub{color:#53647b;font-size:14px;margin:0 0 18px}
+.vr-table div{padding:13px 16px}
+.vr-table span{display:flex;flex-direction:column;gap:2px}
+.vr-table small{font-weight:500;color:#8593a8;font-size:11px}
+.vr-table b{color:#1d3150;white-space:nowrap}
+.valuator-result .field-hint{display:block;line-height:1.6;margin-top:14px}
+.vr-cta{margin-top:20px;background:#f4f8ff;border:1px solid #d7e5ff;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.vr-cta p{margin:0;color:#53647b;font-size:13px;line-height:1.6}
+.vr-cta .btn{width:100%;margin-top:6px}
+@media(max-width:900px){.valuator-grid{grid-template-columns:1fr}.valuator-result{position:static}}

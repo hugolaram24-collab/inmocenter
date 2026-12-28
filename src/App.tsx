@@ -21,6 +21,7 @@ import {
   Headphones,
   ClipboardList,
   LockKeyhole,
+  Gauge,
 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -32,6 +33,7 @@ import { AddressField, type AddressCandidate } from './address';
 import { VersionPicker, ValuationCard, type Estimate } from './VehicleFields';
 import { loadVehicleIndex, brandNames, loadBrand, modelNames, fiscalValue, bracketPrice, findVersions, approxFromVersions, yearsOfUse, isCaravan, isMotorbike, type VersionRow, type VehicleIndex } from './vehicles';
 import { estimateItp } from './itp';
+import { ValuatorPage, VALUATION_KEY } from './Valuator';
 import { SignDocuments } from './SignDocuments';
 import { SIGN_VERSION, type SignedPdf } from './signatures';
 import { parseDate } from './validation';
@@ -86,7 +88,10 @@ function Header() {
           <Link onClick={() => setOpen(false)} to="/transferencia">
             Transferir vehículo
           </Link>
-          <Link onClick={() => setOpen(false)} to="/servicios">
+          <Link onClick={() => setOpen(false)} to="/valora-tu-coche">
+            Valora tu coche
+          </Link>
+          <Link className="nav-optional" onClick={() => setOpen(false)} to="/servicios">
             Servicios
           </Link>
           <Link onClick={() => setOpen(false)} to="/como-funciona">
@@ -170,8 +175,8 @@ function Home() {
               <Link className="btn big" to="/transferencia">
                 Iniciar transferencia <ArrowRight size={19} />
               </Link>
-              <Link className="btn ghost big" to="/como-funciona">
-                Descubre cómo funciona
+              <Link className="btn ghost big" to="/valora-tu-coche">
+                <Gauge size={19} /> Valora tu coche gratis
               </Link>
             </div>
             <div className="trust">
@@ -632,7 +637,13 @@ function Transfer() {
   const restored = useRef(false);
   useEffect(() => {
     const d = loadDraft<FormData, CaseData>();
-    if (d) {
+    let fromValuation: Partial<FormData> | null = null;
+    try { fromValuation = JSON.parse(sessionStorage.getItem(VALUATION_KEY) || 'null'); sessionStorage.removeItem(VALUATION_KEY); } catch { /* nada */ }
+    if (fromValuation) {
+      // Viene de «Valora tu coche»: rellenamos el vehículo (lo demás del borrador se mantiene)
+      reset({ ...(empty as FormData), ...(d?.values ?? {}), ...fromValuation });
+      if (d) setCaseData(d.caseData);
+    } else if (d) {
       reset({ ...(empty as FormData), ...d.values });
       setCaseData(d.caseData);
       setStep(Math.min(d.step, 7));
@@ -1555,6 +1566,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/transferencia" element={<Transfer />} />
+        <Route path="/valora-tu-coche" element={<ValuatorPage />} />
         <Route path="/documentacion" element={<Guide />} />
         <Route path="/servicios" element={<ServicesPage />} />
         <Route path="/como-funciona" element={<TutorialPage />} />
