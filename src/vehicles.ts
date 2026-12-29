@@ -1,6 +1,7 @@
 /**
  * Base de datos de vehículos y valoración fiscal.
- * Datos: Orden HAC/1501/2025 (BOE-A-2025-26357), precios medios de venta 2026.
+ * Datos: Orden HAC/1394/2026 (BOE-A-2026-27418), precios medios de venta 2027.
+ * Para actualizar cada año: ver VEHICULOS_E_ITP.md («Actualizar las tablas»).
  * Se generan en public/data/vehiculos/ (un archivo por marca) y se descargan
  * solo cuando el cliente elige la marca.
  *
@@ -10,6 +11,9 @@
 import { normalize } from './places';
 
 /** [modelo-tipo, inicio, fin, c.c., combustible, kW, cv, precio medio €, >15 cv fiscales (1/0/null)] */
+/** Orden de Hacienda vigente (se muestra junto al valor fiscal). */
+export const ORDER_LABEL = 'Orden HAC/1394/2026 (precios medios 2027)';
+
 export type VersionRow = [string, number | null, number | null, number | null, string, number | null, number | null, number, number | null];
 
 type Bracket = [number | null, number]; // [hasta, €] (null = sin límite)

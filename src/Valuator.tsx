@@ -3,7 +3,7 @@
  * orientativa a cuánto se puede vender un vehículo usado.
  *
  * Muestra dos cosas distintas:
- *  1) Valor fiscal (tablas oficiales de Hacienda, Orden HAC/1501/2025): el
+ *  1) Valor fiscal (tablas oficiales de Hacienda, Orden HAC/1394/2026, precios 2027): el
  *     mínimo sobre el que se paga el ITP. Es un dato oficial.
  *  2) Precio de venta orientativo: estimación propia a partir del precio de
  *     nuevo de Hacienda, con una curva de depreciación de mercado típica y
@@ -20,7 +20,7 @@ import { estimateItp } from './itp';
 import { loadProvinces, normalize, type Province } from './places';
 import {
   approxFromVersions, bracketPrice, brandNames, fiscalValue, findVersions, isMotorbike, loadBrand, loadVehicleIndex,
-  modelNames, yearsOfUse, type VehicleIndex, type VersionRow
+  modelNames, ORDER_LABEL, yearsOfUse, type VehicleIndex, type VersionRow
 } from './vehicles';
 
 /* ─── Reglas del precio orientativo (ajustables) ─────────────────── */
@@ -120,7 +120,7 @@ export function ValuatorPage() {
       if (!a) return { notFound: true as const };
       newPrice = a.price; ccN = a.cc; over15 = a.over15; fuel = a.fuel; approx = { n: a.n };
     }
-    const fiscal = fiscalValue(newPrice!, firstReg, vIndex.depreciacion.general, 'Orden HAC/1501/2025');
+    const fiscal = fiscalValue(newPrice!, firstReg, vIndex.depreciacion.general, ORDER_LABEL);
     const kmN = km.trim() ? Number(km.replace(/\D/g, '')) : null;
     const market = marketEstimate(newPrice!, years, kmN, estado);
     const region = provinces.find(p => normalize(p.name) === normalize(provincia))?.community ?? '';

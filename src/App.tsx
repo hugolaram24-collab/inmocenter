@@ -31,7 +31,7 @@ import { PhotoOrFile, prepareFile } from './upload';
 import { loadProvinces, loadMunicipalities, lookupPostalCode, placeByIne, type Province, type Municipality } from './places';
 import { AddressField, type AddressCandidate } from './address';
 import { VersionPicker, ValuationCard, type Estimate } from './VehicleFields';
-import { loadVehicleIndex, brandNames, loadBrand, modelNames, fiscalValue, bracketPrice, findVersions, approxFromVersions, yearsOfUse, isCaravan, isMotorbike, type VersionRow, type VehicleIndex } from './vehicles';
+import { loadVehicleIndex, brandNames, loadBrand, modelNames, fiscalValue, bracketPrice, findVersions, approxFromVersions, yearsOfUse, ORDER_LABEL, isCaravan, isMotorbike, type VersionRow, type VehicleIndex } from './vehicles';
 import { estimateItp } from './itp';
 import { ValuatorPage, VALUATION_KEY } from './Valuator';
 import { SignDocuments } from './SignDocuments';
@@ -799,13 +799,13 @@ function Transfer() {
         else missing.push('una marca de la lista');
         if (a) {
           const table = isCaravan(tipoV) ? vIndex.depreciacion.vivienda : vIndex.depreciacion.general;
-          const v = fiscalValue(a.price, firstReg, table, 'Orden HAC/1501/2025 (precios medios 2026)');
+          const v = fiscalValue(a.price, firstReg, table, ORDER_LABEL);
           valuation = { ...v, approx: { n: a.n, min: Math.round((a.min * v.pct) / 100), max: Math.round((a.max * v.pct) / 100) } };
         }
       }
       if (newPrice && !valuation) {
         const table = isCaravan(tipoV) ? vIndex.depreciacion.vivienda : vIndex.depreciacion.general;
-        valuation = fiscalValue(newPrice, firstReg, table, 'Orden HAC/1501/2025 (precios medios 2026)');
+        valuation = fiscalValue(newPrice, firstReg, table, ORDER_LABEL);
       }
     }
     const base = Math.max(precioV, valuation?.value ?? 0);
