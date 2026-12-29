@@ -28,9 +28,21 @@ export type Session = {
 
 const STORAGE = 'inmocenter.session';
 
+const REMEMBER = 'inmocenter.recordar';
+/** Sesión en localStorage si eligió «Mantener la sesión iniciada»; si no, se borra al cerrar el navegador. */
+const store = (): Storage => {
+  try { return localStorage.getItem(REMEMBER) === '1' ? localStorage : sessionStorage; } catch { return sessionStorage; }
+};
+export function setRemember(on: boolean) {
+  try {
+    if (on) localStorage.setItem(REMEMBER, '1'); else { localStorage.removeItem(REMEMBER); localStorage.removeItem(STORAGE); }
+  } catch { /* sin almacenamiento */ }
+}
+export const rememberChosen = () => { try { return localStorage.getItem(REMEMBER) === '1'; } catch { return false; } };
+
 export function getSession(): Session | null {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE) || 'null');
+    return JSON.parse(store().getItem(STORAGE) || sessionStorage.getItem(STORAGE) || 'null');
   } catch {
     return null;
   }
@@ -40,10 +52,11 @@ const ROLE_KEY = 'inmocenter.role';
 
 function saveSession(session: Session | null) {
   if (session) {
-    sessionStorage.setItem(STORAGE, JSON.stringify(session));
+    store().setItem(STORAGE, JSON.stringify(session));
   } else {
-    sessionStorage.removeItem(STORAGE);
+    for (const st of [sessionStorage, localStorage]) { try { st.removeItem(STORAGE); } catch { /* nada */ } }
     sessionStorage.removeItem(ROLE_KEY);
+    setRemember(false);
   }
   // Avisa al menú y a otras pantallas de que la sesión ha cambiado.
   window.dispatchEvent(new Event('inmocenter-auth'));
@@ -100,7 +113,8 @@ async function request(
   return data;
 }
 
-export async function login(email: string, password: string) {
+export async function login(email: string, password: string, remember = false) {
+  setRemember(remember);
   const session = await request(
     '/auth/v1/token?grant_type=password',
     {

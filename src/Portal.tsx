@@ -115,6 +115,7 @@ export function AuthForm({ compact, initialMode = 'login', next = '', onLoggedIn
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState<boolean>(true);
   const [password2, setPassword2] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -150,7 +151,7 @@ export function AuthForm({ compact, initialMode = 'login', next = '', onLoggedIn
     setBusy(true);
     try {
       if (mode === 'login') {
-        await api.login(email.trim(), password);
+        await api.login(email.trim(), password, remember);
         await goAfterLogin();
       } else if (mode === 'signup') {
         const r = await api.signup(email.trim(), password, { fullName: fullName.trim(), phone: phone.trim(), privacyAccepted: privacy });
@@ -199,16 +200,23 @@ export function AuthForm({ compact, initialMode = 'login', next = '', onLoggedIn
             </>
           )}
           <label className="field"><span>Correo electrónico</span>
-            <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
+            <input type="email" name="email" id="login-email" required autoComplete={mode === 'signup' ? 'email' : 'username'}
+              autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} /></label>
           {mode !== 'recover' && (
             <label className="field"><span>Contraseña{mode === 'signup' ? ' (mínimo 8 caracteres)' : ''}</span>
-              <input type="password" minLength={8} required autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              <input type="password" name="password" id="login-password" minLength={8} required autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                 value={password} onChange={e => setPassword(e.target.value)} /></label>
+          )}
+          {mode === 'login' && (
+            <label className="check-line">
+              <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
+              <span>Mantener la sesión iniciada en este dispositivo <small className="muted-small">(no lo marques en un ordenador compartido)</small></span>
+            </label>
           )}
           {mode === 'signup' && (
             <>
               <label className="field"><span>Repite la contraseña</span>
-                <input type="password" minLength={8} required autoComplete="new-password" value={password2} onChange={e => setPassword2(e.target.value)} /></label>
+                <input type="password" name="password2" minLength={8} required autoComplete="new-password" value={password2} onChange={e => setPassword2(e.target.value)} /></label>
               <label className="check-line">
                 <input type="checkbox" checked={privacy} onChange={e => setPrivacy(e.target.checked)} />
                 <span>He leído y acepto la <Link to="/privacidad" target="_blank">política de privacidad</Link>.</span>
