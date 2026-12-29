@@ -940,7 +940,17 @@ export async function mfaEnroll(): Promise<{ id: string; qr: string; secret: str
     method: 'POST',
     body: JSON.stringify({ factor_type: 'totp', friendly_name: 'Inmocenter ' + new Date().toISOString().slice(0, 16) })
   });
-  return { id: r.id, qr: r.totp.qr_code, secret: r.totp.secret };
+  return { id: r.id, qr: qrDataUrl(r.totp.qr_code), secret: r.totp.secret };
+}
+/** Supabase da el QR como «data:image/svg+xml;utf-8,<svg…>» sin codificar: los «#»
+ *  de los colores cortan la dirección y la imagen sale rota. Lo codificamos bien. */
+export function qrDataUrl(raw: string): string {
+  if (!raw || /;base64,/.test(raw)) return raw;
+  const i = raw.indexOf('<svg');
+  if (i < 0) return raw;
+  let svg = raw.slice(i);
+  try { svg = decodeURIComponent(svg); } catch { /* ya estaba sin codificar */ }
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 /** Comprueba el código de 6 cifras y deja la sesión verificada (aal2). */
 export async function mfaVerify(factorId: string, code: string) {
