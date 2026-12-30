@@ -5,17 +5,17 @@
  */
 export const COMPANY = {
   brand: 'Inmocenter',
-  legalName: '', // Razón social (ej.: «Gestoría Ejemplo, S.L.» o nombre y apellidos si es autónomo)
-  cif: '', // CIF o NIF
-  address: '', // Domicilio completo
-  email: '', // Correo de contacto
-  phone: '', // Teléfono (ej.: 925 000 000)
-  whatsapp: '', // Solo números con prefijo, ej.: 34600000000 (vacío = sin botón de WhatsApp)
+  legalName: 'Comercialización Fuensalida, S.L.U.', // Razón social (ej.: «Gestoría Ejemplo, S.L.» o nombre y apellidos si es autónomo)
+  cif: 'B45791175', // CIF o NIF
+  address: 'Avenida San Crispín 70, bajo, 45510 Fuensalida (Toledo)', // Domicilio completo
+  email: 'inmocenter@gestores.net', // Correo de contacto
+  phone: '925 784 619', // Teléfono (ej.: 925 000 000)
+  whatsapp: '34615547085', // Solo números con prefijo, ej.: 34600000000 (vacío = sin botón de WhatsApp)
   privacyEmail: '', // Correo para ejercer derechos RGPD (si está vacío se usa «email»)
   dpo: '', // Delegado de protección de datos, si lo tienen
-  professional: '', // Ej.: «Gestor administrativo colegiado nº 000 del Colegio de Gestores Administrativos de Madrid»
+  professional: 'Gestor administrativo colegiado nº 86 del Colegio Oficial de Gestores Administrativos de Toledo. Servicios inmobiliarios: Agente de la Propiedad Inmobiliaria colegiado de Madrid', // Ej.: «Gestor administrativo colegiado nº 000 del Colegio de Gestores Administrativos de Madrid»
   registry: '', // Inscripción en el Registro Mercantil, si es sociedad
-  hours: '', // Horario de atención, ej.: «Lunes a viernes de 9:00 a 14:00»
+  hours: 'Mañanas de 10:00 a 13:30 y tardes de 15:30 a 18:00', // Horario de atención, ej.: «Lunes a viernes de 9:00 a 14:00»
   documentRetention: '', // Cuánto se guardan los documentos tras terminar el trámite, ej.: «6 años»
   googleReviewUrl: '', // Enlace para dejar una reseña en Google (Perfil de Empresa > Pedir reseñas)
 
