@@ -863,6 +863,7 @@ function AdminInner() {
       const r = await api.myRole();
       if (r !== 'admin' && r !== 'employee') throw new Error('Acceso restringido al personal de la gestoría');
       setRole(r);
+      if (r !== 'admin') setTab(t => (t === 'summary' ? 'cases' : t)); // El resumen es solo para administradores
       const [req, cs] = await Promise.all([api.allRequirements(), api.allCases()]);
       setItems(req);
       setCases(cs);
@@ -920,7 +921,9 @@ function AdminInner() {
         <>
           <p>Perfil autorizado: {role === 'admin' ? 'Administrador' : 'Empleado'}</p>
           <div className="portal-tabs">
-            <button className={tab === 'summary' ? 'tab-on' : ''} onClick={() => setTab('summary')}>Resumen</button>
+            {role === 'admin' && (
+              <button className={tab === 'summary' ? 'tab-on' : ''} onClick={() => setTab('summary')}>Resumen</button>
+            )}
             <button className={tab === 'cases' ? 'tab-on' : ''} onClick={() => setTab('cases')}>Expedientes</button>
             {role === 'admin' && (
               <button className={tab === 'documents' ? 'tab-on' : ''} onClick={() => setTab('documents')}>Configuración de documentos</button>
@@ -933,7 +936,7 @@ function AdminInner() {
             )}
           </div>
 
-          {tab === 'summary' ? (
+          {tab === 'summary' && role === 'admin' ? (
             <Dashboard cases={cases} />
           ) : tab === 'cases' ? (
             <>
@@ -956,7 +959,7 @@ function AdminInner() {
                 </select>
               </div>
 
-              <details className="export-box">
+              {role === 'admin' && <details className="export-box">
                 <summary><Download size={16} /> Exportar a Excel</summary>
                 <div className="export-row">
                   <label className="field"><span>Desde</span><input type="date" value={expFrom} onChange={e => setExpFrom(e.target.value)} /></label>
@@ -968,7 +971,7 @@ function AdminInner() {
                   }}><Download size={16} /> Descargar</button>
                 </div>
                 <p className="muted-small">Incluye datos del vehículo, comprador y vendedor, importes cobrados y número de factura. Se abre con Excel o Google Sheets.{expMsg && <b> {expMsg}</b>}</p>
-              </details>
+              </details>}
 
               <p className="muted-small">Mostrando {visible.length} de {cases.length} expedientes</p>
               <div className="table-wrap">
